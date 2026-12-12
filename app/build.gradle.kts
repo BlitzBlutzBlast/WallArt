@@ -1,38 +1,52 @@
+import java.util.Properties
+
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.hilt)
-    alias(libs.plugins.ksp)
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Release signing comes from keystore.properties in the project root (git-ignored):
+//   storeFile=/absolute/path/to/wallart.jks
+//   storePassword=...
+//   keyAlias=wallart
+//   keyPassword=...
+// Keep the same keystore forever, or the TV will refuse updates over the installed app.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
-    namespace = "com.example.wallart"
+    namespace = "com.pj.wallart"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.wallart"
-        minSdk = 25
+        applicationId = "com.pj.wallart"
+        minSdk = 25          // Fire OS 6 (Android 7.1) and newer
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "2.1"
+    }
+
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+            vcsInfo.include = false
         }
-    }
-
-    buildFeatures {
-        compose = true
-    }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get()
     }
 
     compileOptions {
@@ -40,64 +54,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        // Play Store rules; this app is only sideloaded.
+        abortOnError = false
     }
 }
 
-dependencies {
-    // Compose BOM — pins all androidx.compose versions
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.activity.compose)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-
-    // TV Compose
-    implementation(libs.androidx.tv.material)
-    implementation(libs.androidx.tv.foundation)
-
-    // Lifecycle + ViewModel
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-
-    // Navigation
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.hilt.navigation.compose)
-
-    // Coil — image loading
-    implementation(libs.coil.compose)
-
-    // Retrofit + Moshi
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.moshi)
-    implementation(libs.moshi.kotlin)
-    implementation(libs.okhttp.logging)
-
-    // Room
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
-    ksp(libs.room.compiler)
-
-    // DataStore
-    implementation(libs.datastore.preferences)
-
-    // Hilt
-    implementation(libs.hilt.android)
-    ksp(libs.hilt.compiler)
-    implementation(libs.hilt.work)
-    ksp(libs.hilt.androidx.compiler)
-
-    // WorkManager
-    implementation(libs.work.runtime.ktx)
-
-    // Coroutines
-    implementation(libs.kotlinx.coroutines.android)
-
-    // SavedState (for DreamService lifecycle owner)
-    implementation(libs.androidx.savedstate)
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
+
+// No dependencies beyond the Kotlin standard library.

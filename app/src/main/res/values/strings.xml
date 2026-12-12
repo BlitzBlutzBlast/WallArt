@@ -1,12 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WallArt</string>
-    <string name="settings_title">Settings</string>
-    <string name="setting_interval">Change artwork every</string>
-    <string name="setting_metadata">Show metadata overlay</string>
-    <string name="setting_auto_dim">Auto-dim display</string>
-    <string name="setting_source">Image source</string>
-    <string name="on">On</string>
-    <string name="off">Off</string>
-    <string name="minutes_format">%d min</string>
 </resources>

@@ -1,0 +1,8 @@
+{
+  "intervalMinutes": 1.5,
+  "shuffle": true,
+  "showCaptions": false,
+  "fit": "auto",
+  "syncHours": 3,
+  "captions": {}
+}

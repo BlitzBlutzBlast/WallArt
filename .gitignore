@@ -1,34 +1,18 @@
-# Built artifacts
+# Build output
+.gradle/
+build/
+app/build/
+app/release/
 *.apk
 *.aab
-*.ap_
-*.dex
 
-# Build directories
-build/
-.build/
-app/build/
-
-# Gradle
-.gradle/
-gradle/wrapper/gradle-wrapper.jar
+# Local machine config
 local.properties
-
-# Android Studio / IntelliJ
-*.iml
 .idea/
-*.iws
-*.ipr
-captures/
-.externalNativeBuild/
-.cxx/
-
-# OS
+*.iml
 .DS_Store
-Thumbs.db
 
-# Secrets / local overrides
-*.keystore
-*.jks
+# Signing: never commit the keystore or its passwords
 keystore.properties
-google-services.json
+*.jks
+*.keystore
