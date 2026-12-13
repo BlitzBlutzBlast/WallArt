@@ -11,10 +11,12 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
@@ -24,7 +26,7 @@ import kotlin.random.Random
 
 /**
  * The art frame: shows the library's images one at a time with a slow crossfade.
- * Used by both the home-screen app ([FrameActivity]) and the screensaver ([FrameDreamService]).
+ * Shown by [FrameActivity], the app opened from the Fire TV home screen.
  *
  * Nothing animates between changes: the screen is static apart from the crossfade and a
  * small position shift every few minutes (against burn-in), so the TV's GPU sits idle.
@@ -34,7 +36,7 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
     /** One full-screen layer: a blurred backdrop with the image on top. */
     private inner class Slide : FrameLayout(context) {
         val backdrop = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        val image = ImageView(context)
+        val image = ImageView(context).apply { outlineProvider = ViewOutlineProvider.BOUNDS }
         var artwork: Artwork? = null
 
         init {
@@ -43,9 +45,21 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
             addView(image, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
 
-        fun set(a: Artwork, d: Decoded) {
+        fun set(a: Artwork, d: Decoded, screenW: Int, screenH: Int) {
             artwork = a
-            image.scaleType = if (d.crop) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
+            if (d.crop) {
+                image.scaleType = ImageView.ScaleType.CENTER_CROP
+                image.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+                image.elevation = 0f
+            } else {
+                // Size the view to the picture itself, so it can cast a soft shadow onto the glow.
+                val s = minOf(screenW.toFloat() / d.image.width, screenH.toFloat() / d.image.height)
+                image.scaleType = ImageView.ScaleType.FIT_XY
+                image.layoutParams = LayoutParams(
+                    (d.image.width * s).toInt(), (d.image.height * s).toInt(), Gravity.CENTER
+                )
+                image.elevation = dp(20f).toFloat()
+            }
             image.setImageBitmap(d.image)
             backdrop.setImageBitmap(d.backdrop)
         }
@@ -101,7 +115,6 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
 
     init {
         setBackgroundColor(Color.BLACK)
-        keepScreenOn = interactive
         slides.forEach { stage.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
         addView(stage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
@@ -187,6 +200,7 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
             else -> false
         }
         if (!handled || event.action != KeyEvent.ACTION_UP) return handled
+        Log.i(TAG, "key ${KeyEvent.keyCodeToString(event.keyCode)} captionsOn=$captionsOn")
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_UP -> toggleCaptions()
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> showNext()
@@ -327,7 +341,7 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
         if (fading) finishFade()
         val back = 1 - front
         val incoming = slides[back]
-        incoming.set(a, d)
+        incoming.set(a, d, width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels, height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels)
         incoming.alpha = 0f
         incoming.bringToFront()
         fading = true
@@ -355,6 +369,7 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
 
     private fun updateCaption() {
         val a = currentArtwork()
+        Log.i(TAG, "caption ${if (a != null && captionsOn) "show" else "hide"} for ${a?.name}")
         if (a == null || !captionsOn) {
             caption.animate().alpha(0f).setDuration(400).start()
             return
@@ -389,6 +404,7 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
 
     private fun showNotice(text: String, sticky: Boolean = false) {
         if (!interactive) return
+        Log.i(TAG, "notice \"$text\" sticky=$sticky")
         ui.removeCallbacks(hideNotice)
         notice.text = text
         notice.animate().alpha(1f).setDuration(200).start()
@@ -398,6 +414,7 @@ class FrameView(context: Context, private val interactive: Boolean) : FrameLayou
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
 
     companion object {
+        private const val TAG = "WallArt"
         private const val FADE_MS = 1_500L
         private const val PIXEL_SHIFT_MS = 3 * 60_000L
     }

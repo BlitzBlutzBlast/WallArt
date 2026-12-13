@@ -67,24 +67,35 @@ object ArtDecoder {
         return Decoded(bmp, if (crop) null else backdrop(bmp), crop)
     }
 
-    /** A 48-px-wide, blurred, darkened copy, stretched behind images that don't fill the screen. */
+    /**
+     * A small, heavily blurred copy of the picture, stretched (centre-cropped) to fill the whole
+     * screen behind it, so the space beside the picture glows with the picture's own colours
+     * instead of showing bars.
+     *
+     * It samples the middle 70% of the picture, not the whole thing: prints and scans often have
+     * plain paper or mount margins, and blurring those gives flat grey sides. Colour is boosted a
+     * little and brightness lowered a little, so the glow is vivid but the picture stays on top.
+     */
     private fun backdrop(src: Bitmap): Bitmap {
-        val w = 48
-        val h = max(1, (48f * src.height / src.width).roundToInt()).coerceAtMost(96)
-        val small = Bitmap.createScaledBitmap(src, w, h, true)
+        val cx = (src.width * 0.15f).roundToInt()
+        val cy = (src.height * 0.15f).roundToInt()
+        val inner = Bitmap.createBitmap(src, cx, cy, src.width - 2 * cx, src.height - 2 * cy)
+        val w = 64
+        val h = max(1, (64f * inner.height / inner.width).roundToInt()).coerceAtMost(128)
+        val small = Bitmap.createScaledBitmap(inner, w, h, true)
         val px = IntArray(w * h)
         small.getPixels(px, 0, w, 0, 0, w, h)
-        repeat(3) { boxBlur(px, w, h, 3) }
+        repeat(3) { boxBlur(px, w, h, 4) }
         for (i in px.indices) {
             val c = px[i]
-            var r = (c shr 16) and 0xFF
-            var g = (c shr 8) and 0xFF
-            var b = c and 0xFF
-            val grey = (r * 30 + g * 59 + b * 11) / 100
-            // 40% towards grey, then down to 38% brightness: present but quiet.
-            r = ((r * 6 + grey * 4) / 10 * 38) / 100
-            g = ((g * 6 + grey * 4) / 10 * 38) / 100
-            b = ((b * 6 + grey * 4) / 10 * 38) / 100
+            val r0 = (c shr 16) and 0xFF
+            val g0 = (c shr 8) and 0xFF
+            val b0 = c and 0xFF
+            val grey = (r0 * 30 + g0 * 59 + b0 * 11) / 100
+            // 35% more saturated, at 80% brightness.
+            val r = ((grey + (r0 - grey) * 135 / 100) * 80 / 100).coerceIn(0, 255)
+            val g = ((grey + (g0 - grey) * 135 / 100) * 80 / 100).coerceIn(0, 255)
+            val b = ((grey + (b0 - grey) * 135 / 100) * 80 / 100).coerceIn(0, 255)
             px[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
         }
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

@@ -2,12 +2,17 @@
 
 Shows your own art on the TV, one picture at a time, with a slow crossfade. The pictures come from the `art/` folder of this repo: push an image and the TV picks it up.
 
-It is a small Android app (about 80 KB) with no libraries beyond the Kotlin standard library. It works as both:
+It is a small Android app (about 80 KB) with no libraries beyond the Kotlin standard library. Open **WallArt** from the Fire TV home screen to show the art full screen.
 
-- **WallArt** on the Fire TV home screen: opens the frame full screen and keeps the TV awake while it is open.
-- **The screensaver** (`FrameDreamService`): the same frame whenever the TV goes idle.
+Package `com.pj.wallart`. Fire OS 6 and newer (`minSdk` 25).
 
-Package `com.pj.wallart`. Screensaver component `com.pj.wallart/.FrameDreamService`. Fire OS 6 and newer (`minSdk` 25).
+## Screensaver and sleep
+
+WallArt is not a screensaver and never changes the TV's screensaver setting.
+
+- While WallArt is open, it stands in for the screensaver: it keeps the screen on, so the TV's screensaver does not start over the art.
+- When the TV has had no remote input for its **Sleep Time** (Settings > Display & Sounds > Screensaver), WallArt stops holding the screen on and the TV goes to sleep as usual. Any button press starts the wait again.
+- If Sleep Time is set to Never, the art stays up until you leave the app.
 
 ## Adding art
 
@@ -51,8 +56,6 @@ All fields are optional. A change is picked up at the next check, like a new ima
 
 ## Remote
 
-Only in the home-screen app. In the screensaver, any button ends it.
-
 | Button | Action |
 | --- | --- |
 | OK or Up | Show or hide the caption |
@@ -73,23 +76,9 @@ Only in the home-screen app. In the screensaver, any button ends it.
 With ADB connected to the TV (`adb connect <tv-ip>:5555`):
 
 ```bash
-adb install -r WallArt-2.1.apk
+adb install -r WallArt-2.4.apk
 ```
 
-### Make it the screensaver
-
-Fire OS does not list third-party screensavers in its settings, so it is set with ADB. Save the current values first so you can go back:
-
-```bash
-adb shell settings get secure screensaver_components
-adb shell settings get secure screensaver_default_component
-
-adb shell settings put secure screensaver_enabled 1
-adb shell settings put secure screensaver_components com.pj.wallart/.FrameDreamService
-adb shell settings put secure screensaver_default_component com.pj.wallart/.FrameDreamService
-```
-
-To restore, put the saved values back with the same `settings put` commands.
 
 ## Building
 
@@ -110,5 +99,4 @@ Release signing reads `keystore.properties` in the project root (git-ignored). A
 | `ArtLibrary.kt` | Mirrors `art/` from GitHub into the app's storage; reads `wallart.json`. |
 | `ArtDecoder.kt` | Decodes a picture at screen size, applies EXIF rotation, makes the blurred backdrop. |
 | `FrameView.kt` | The frame: order, crossfade, captions, remote, timers. |
-| `FrameActivity.kt` | Home-screen app. |
-| `FrameDreamService.kt` | Screensaver. |
+| `FrameActivity.kt` | The app: full screen, keeps the screen on until the TV's sleep time. |

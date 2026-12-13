@@ -33,7 +33,7 @@ data class Settings(
 )
 
 sealed class SyncResult {
-    object Unchanged : SyncResult()
+    data object Unchanged : SyncResult()
     data class Updated(val added: Int, val removed: Int) : SyncResult()
     data class Failed(val reason: String) : SyncResult()
 }
