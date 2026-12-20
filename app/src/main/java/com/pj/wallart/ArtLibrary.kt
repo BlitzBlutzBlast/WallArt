@@ -311,12 +311,16 @@ object ArtLibrary {
     /**
      * Artist and title from a file name, for files without a caption in wallart.json:
      *   "001 Katsushika Hokusai - South Wind, Clear Weather.jpg" -> ("Katsushika Hokusai", "South Wind, Clear Weather")
+     *   "2026-11-20 Quiet Piano - Long Evenings-003 Santiago Rusiñol - Romantic Novel.jpg"
+     *       -> ("Santiago Rusiñol", "Romantic Novel")
      *   "the_starry_night.jpg" -> ("", "The starry night")
-     * A leading number (used to order files) is dropped; " - " separates artist from title.
+     * A collection prefix ending in "-NNN " (three or four digits) is dropped, as is a plain
+     * leading number used to order files; then " - " separates artist from title.
      */
     internal fun captionFromFileName(name: String): Pair<String, String> {
         val base = name.substringBeforeLast('.').replace('_', ' ')
             .replace(Regex("\\s+"), " ").trim()
+            .replaceFirst(Regex("^.*?-\\d{3,4}\\s+(?=\\S)"), "")
             .replace(Regex("^\\d+\\s*[.)-]?\\s+"), "")
         val i = base.indexOf(" - ")
         val (artist, title) = if (i > 0) base.substring(0, i).trim() to base.substring(i + 3).trim() else "" to base
