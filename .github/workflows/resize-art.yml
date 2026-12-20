@@ -1,0 +1,67 @@
+# Keeps the pictures in art/ at TV size, whichever way they were added
+# (git push, GitHub's website, the GitHub phone app).
+#
+# Any JPG, PNG or WebP larger than 3840 px on its long side is shrunk to 3840 px
+# (full 4K), keeping its name and format; JPEGs and WebPs are saved at quality 90.
+# Phone-photo rotation is applied. Smaller pictures are left untouched.
+# The result is committed back as "Resize art for the TV".
+#
+# Commits made by this workflow do not start it again, so it cannot loop.
+# After it runs, pull before pushing from another copy of the repo.
+
+name: Resize art for the TV
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "art/**"
+      - ".github/workflows/resize-art.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resize-art
+  cancel-in-progress: false
+
+jobs:
+  resize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ImageMagick if missing
+        run: |
+          if ! command -v identify >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          fi
+
+      - name: Shrink pictures larger than 3840 px
+        run: |
+          shopt -s nullglob nocaseglob
+          max=3840
+          for f in art/*.jpg art/*.jpeg art/*.png art/*.webp; do
+            read -r w h < <(identify -format '%w %h\n' "${f}[0]" | head -n1)
+            if [ "$w" -gt "$max" ] || [ "$h" -gt "$max" ]; then
+              before=$(du -h "$f" | cut -f1)
+              mogrify -auto-orient -resize "${max}x${max}>" -quality 90 "$f"
+              after=$(du -h "$f" | cut -f1)
+              echo "Resized: $f (${w}x${h}, $before -> $after)"
+            fi
+          done
+
+      - name: Commit the resized pictures
+        run: |
+          git add -A art
+          if git diff --cached --quiet; then
+            echo "Every picture is already TV-sized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Resize art for the TV"
+          # Someone may have pushed while this ran.
+          git pull --rebase origin master
+          git push origin HEAD:master

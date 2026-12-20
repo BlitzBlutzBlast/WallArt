@@ -24,7 +24,7 @@ New pictures are shown next, ahead of the rest. Pictures deleted from `art/` are
 
 Tips:
 
-- Size: 1920 to 3840 pixels on the long side is plenty. Larger files work but take longer to download. The TV never holds more than a screen-sized copy in memory.
+- Size: add pictures at any size. A GitHub Action (`.github/workflows/resize-art.yml`) shrinks anything larger than 3840 px on its long side to 3840 px (full 4K) within a minute or two of the push or upload, and commits the result as "Resize art for the TV". Because of that commit, run `git pull` before pushing from your Mac again. GitHub's website accepts files up to 25 MB; git up to 100 MB.
 - Everything already downloaded stays on the TV, so the frame keeps working without internet.
 - The repo must stay public. The TV reads it without a login.
 
